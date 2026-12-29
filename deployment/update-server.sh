@@ -120,12 +120,41 @@ if [ ! -x ".venv/bin/pip" ]; then
     exit 1
 fi
 
+_PYTORCH_CPU_INDEX="${PYTORCH_CPU_INDEX:-https://download.pytorch.org/whl/cpu}"
+
+_pip_as_user() {
+    if [ "$PIP_USER" != "root" ]; then
+        sudo -u "$PIP_USER" .venv/bin/pip "$@"
+    else
+        .venv/bin/pip "$@"
+    fi
+}
+
+_install_cpu_torch() {
+    echo ">>> torch (CPU wheel — CT 136 ohne GPU, kein NVIDIA-Stack)"
+    _pip_as_user install --no-cache-dir torch --index-url "$_PYTORCH_CPU_INDEX"
+}
+
+_install_cpu_torch
 echo ">>> pip install -r requirements.txt"
 if [ "$PIP_USER" != "root" ]; then
     sudo -u "$PIP_USER" .venv/bin/pip install -r requirements.txt
 else
     .venv/bin/pip install -r requirements.txt
 fi
+
+_install_cpu_torch
+
+# Git-Abhängigkeiten (@main): bei gleicher Versionsnummer ersetzt pip sonst keine Dateien
+echo ">>> swiss-pii-anonymizer @main (force reinstall)"
+_SWISS_PII='swiss-pii-anonymizer @ git+https://github.com/lastphoenx/swiss-pii-anonymizer.git@main'
+if [ "$PIP_USER" != "root" ]; then
+    sudo -u "$PIP_USER" .venv/bin/pip install --force-reinstall --no-cache-dir "$_SWISS_PII"
+else
+    .venv/bin/pip install --force-reinstall --no-cache-dir "$_SWISS_PII"
+fi
+
+_install_cpu_torch
 
 echo ">>> WeasyPrint Smoke-Test"
 if .venv/bin/python -c "
